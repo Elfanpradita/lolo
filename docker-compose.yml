@@ -1,0 +1,14 @@
+version: '3.8'
+
+services:
+  livechat-web:
+    build: .
+    container_name: yt_livechat_container
+    restart: always
+    ports:
+      - "80:5000"
+    volumes:
+      - ./.env:/app/.env
+      - ./database.db:/app/database.db
+    environment:
+      - PYTHONUNBUFFERED=1

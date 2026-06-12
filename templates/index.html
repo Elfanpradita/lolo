@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Live Chat Dashboard</title>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; background: #eef2f3; }
+        header { background: #333; color: white; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
+        header a { color: #ff4d4d; text-decoration: none; font-weight: bold; }
+        .container { max-width: 1000px; margin: 20px auto; padding: 0 15px; }
+        .control-panel { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .control-panel h3 { margin-top: 0; color: #444; }
+        .control-panel form { display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap; }
+        .form-group { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 200px; }
+        .form-group label { font-size: 13px; font-weight: bold; color: #555; }
+        .form-group input { padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; }
+        .btn-submit { padding: 9px 20px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .btn-submit:hover { background: #218838; }
+        .flash-msg { background: #d4edda; color: #155724; padding: 10px; border-radius: 4px; margin-bottom: 15px; font-size: 14px; border-left: 4px solid #28a745; }
+        #chat-container { background: white; height: 60vh; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); display: flex; flex-direction: column; overflow: hidden; }
+        #chat-box { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+        .chat-item { display: flex; align-items: flex-start; gap: 10px; padding: 8px; border-radius: 6px; background: #f9f9f9; }
+        .chat-item.REGULER { border-left: 4px solid #007bff; }
+        .chat-item.SHORTS { border-left: 4px solid #ffc107; }
+        .avatar { width: 40px; height: 40px; border-radius: 50%; }
+        .content { display: flex; flex-direction: column; }
+        .meta { font-size: 13px; font-weight: bold; margin-bottom: 3px; }
+        .badge { font-size: 10px; padding: 2px 6px; border-radius: 10px; margin-left: 5px; color: white; }
+        .badge.owner { background: #dc3545; }
+        .badge.mod { background: #28a745; }
+        .badge.member { background: #17a2b8; }
+        .message { font-size: 15px; color: #333; word-break: break-word; }
+        .tag-stream { font-size: 10px; background: #6c757d; color: white; padding: 2px 5px; border-radius: 3px; margin-right: 5px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h2>🔴 YouTube Multi-Stream Live Chat Monitor</h2>
+        <a href="/logout">Logout</a>
+    </header>
+
+    <div class="container">
+        {% with messages = get_flashed_messages() %}
+          {% if messages %}
+            {% for message in messages %}
+              <div class="flash-msg">{{ message }}</div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        <div class="control-panel">
+            <h3>⚙️ Pengaturan Target Live Stream</h3>
+            <form action="/update_id" method="POST">
+                <div class="form-group">
+                    <label>ID Live Biasa (Reguler):</label>
+                    <input type="text" name="id_live_biasa" value="{{ id_biasa }}" placeholder="Contoh: dQw4w9WgXcQ" required>
+                </div>
+                <div class="form-group">
+                    <label>ID Live Shorts:</label>
+                    <input type="text" name="id_live_shorts" value="{{ id_shorts }}" placeholder="Contoh: g123_xyzABC" required>
+                </div>
+                <button type="submit" class="btn-submit">Simpan & Terapkan</button>
+            </form>
+        </div>
+
+        <div id="chat-container">
+            <div id="chat-box"></div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        const chatBox = document.getElementById('chat-box');
+        
+        // Auto-reload jika 5 menit terindikasi freeze / sepi (300000 ms)
+        const RELOAD_INTERVAL = 300000; 
+        let reloadTimer = setTimeout(() => {
+            console.log("Memicu auto-reload halaman...");
+            window.location.reload();
+        }, RELOAD_INTERVAL);
+
+        function resetReloadTimer() {
+            clearTimeout(reloadTimer);
+            reloadTimer = setTimeout(() => {
+                window.location.reload();
+            }, RELOAD_INTERVAL);
+        }
+
+        socket.on('new_chat', function(data) {
+            resetReloadTimer(); // Reset timer di browser setiap ada data masuk
+
+            const div = document.createElement('div');
+            div.className = `chat-item ${data.stream_type}`;
+
+            let badges = '';
+            if(data.is_owner) badges += '<span class="badge owner">Owner</span>';
+            if(data.is_mod) badges += '<span class="badge mod">Mod</span>';
+            if(data.is_member) badges += '<span class="badge member">Member</span>';
+
+            div.innerHTML = `
+                <img src="${data.avatar}" class="avatar" alt="avatar">
+                <div class="content">
+                    <div class="meta">
+                        <span class="tag-stream">${data.stream_type}</span>
+                        <span class="author">${data.author}</span>
+                        ${badges}
+                    </div>
+                    <div class="message">${data.message}</div>
+                </div>
+            `;
+
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        });
+    </script>
+</body>
+</html>
